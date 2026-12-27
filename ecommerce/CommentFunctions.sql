@@ -50,6 +50,36 @@ BEGIN
 
     END IF;
 
+    -- Prevent review authors from commenting on their own reviews
+    IF p_parent_comment_id IS NULL AND EXISTS (
+        SELECT 1
+        FROM public.review
+        WHERE id = p_review_id
+        AND member_id = p_member_id
+    ) THEN
+        RAISE EXCEPTION
+            'You cannot create a top-level comment on your own review.';
+    END IF;
+
+    -- Review authors may only reply to other members
+    IF p_parent_comment_id IS NOT NULL
+        AND EXISTS (
+            SELECT 1
+            FROM public.review
+            WHERE id = p_review_id
+            AND member_id = p_member_id
+        )
+        AND EXISTS (
+            SELECT 1
+            FROM public.comment
+            WHERE id = p_parent_comment_id
+            AND member_id = p_member_id
+        )
+    THEN
+        RAISE EXCEPTION
+            'You can only reply to comments made by other members on your review.';
+    END IF;
+
     -- Insert comment
     INSERT INTO public.comment (
         member_id,
